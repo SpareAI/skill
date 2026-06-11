@@ -6,7 +6,7 @@ user-invocable: true
 allowed-tools: Bash, Read, Write, WebFetch
 metadata:
   spareapi:
-    version: 0.2.0
+    version: 0.3.0
     homepage: https://spareapi.com
     hosts:
       gateway: https://api.spareapi.ai      # where API calls go
@@ -88,6 +88,28 @@ curl -X POST "https://api.spareapi.ai/v1/chat/completions" -H "Authorization: Be
 Detail endpoints need a real id (`/x/user-tweets?username=…`,
 `/youtube/video-details?id=…`, `/bilibili/video?bvid=…`). 503 = no operator
 online for that skill yet; retry shortly.
+
+## Voice — speech-to-text & text-to-speech
+
+Metered against the same key (ASR by audio duration, TTS by characters; the
+exact cost comes back on every response).
+
+```bash
+KEY=$(cat ~/.spareapi/key)
+# TTS: text → mp3 (providers: edge=free / elevenlabs / cosyvoice)
+curl -X POST "https://api.spareapi.ai/tts/synthesize" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"text":"Hello from SpareAPI","prefer_provider":"edge"}' -o out.mp3
+# ASR: ① get an upload URL  ② PUT the audio  ③ transcribe
+UP=$(curl -s -X POST "https://api.spareapi.ai/media/presigned-url" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"filename":"a.wav","content_type":"audio/wav","purpose":"asr","use_direct_endpoint":true}')
+curl -X PUT "$(echo "$UP" | python3 -c 'import sys,json;print(json.load(sys.stdin)["upload_url"])')" \
+  -H "Content-Type: audio/wav" --data-binary @a.wav
+curl -X POST "https://api.spareapi.ai/asr/transcribe" -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d "{\"file_key\":\"$(echo "$UP" | python3 -c 'import sys,json;print(json.load(sys.stdin)["file_key"])')\"}"
+```
 
 ## Discover what's callable
 
